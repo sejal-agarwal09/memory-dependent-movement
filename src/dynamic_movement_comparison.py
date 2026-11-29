@@ -102,7 +102,7 @@ if __name__ == "__main__":
     retention_values = [0.50, 0.75, 0.90, 0.99]
 
     rate = 10
-    num_runs = 30
+    num_runs = 100
 
     print("\nMEMORY STRENGTH AND RETENTION COMPARISON")
     print("-" * 65)
@@ -110,7 +110,7 @@ if __name__ == "__main__":
     all_results = {}
 
     with open(
-        "results/memory_parameter_interaction.csv",
+        "results/memory_parameter_interaction_100runs.csv",
         "w",
         newline=""
     ) as file:
