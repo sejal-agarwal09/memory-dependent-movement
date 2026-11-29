@@ -93,22 +93,24 @@ def simulate(
 
 
 
+
 if __name__ == "__main__":
 
     strategies = ["candidate", "memory", "random"]
+
     strength_values = [0.25, 0.50, 0.75, 1.00]
+    retention_values = [0.50, 0.75, 0.90, 0.99]
 
     rate = 10
-    retention = 0.90
     num_runs = 30
+
+    print("\nMEMORY STRENGTH AND RETENTION COMPARISON")
+    print("-" * 65)
 
     all_results = {}
 
-    print("\nMEMORY STRENGTH COMPARISON")
-    print("-" * 60)
-
     with open(
-        "results/memory_strength_comparison.csv",
+        "results/memory_parameter_interaction.csv",
         "w",
         newline=""
     ) as file:
@@ -117,6 +119,7 @@ if __name__ == "__main__":
 
         writer.writerow([
             "memory_strength",
+            "retention",
             "strategy",
             "mean_coverage",
             "std_coverage",
@@ -124,128 +127,160 @@ if __name__ == "__main__":
             "std_concentration"
         ])
 
-        for strength in strength_values:
+        for retention in retention_values:
 
-            print(f"\nMemory strength: {strength}")
-            all_results[strength] = {}
-
-            for strategy in strategies:
-
-                coverage_values = []
-                concentration_values = []
-
-                for seed in range(num_runs):
-
-                    result = simulate(
-                        strategy,
-                        rate=rate,
-                        retention=retention,
-                        memory_strength=strength,
-                        seed=seed
-                    )
-
-                    coverage_values.append(result["coverage"])
-                    concentration_values.append(
-                        result["average_concentration"]
-                    )
-
-                mean_coverage = np.mean(coverage_values)
-                std_coverage = np.std(
-                    coverage_values, ddof=1
-                )
-
-                mean_concentration = np.mean(
-                    concentration_values
-                )
-                std_concentration = np.std(
-                    concentration_values, ddof=1
-                )
-
-                all_results[strength][strategy] = (
-                    mean_coverage,
-                    std_coverage,
-                    mean_concentration,
-                    std_concentration
-                )
-
-                writer.writerow([
-                    strength,
-                    strategy,
-                    mean_coverage,
-                    std_coverage,
-                    mean_concentration,
-                    std_concentration
-                ])
+            for strength in strength_values:
 
                 print(
-                    f"{strategy}: "
-                    f"Coverage = {mean_coverage:.4f} "
-                    f"+/- {std_coverage:.4f} | "
-                    f"Concentration = {mean_concentration:.4f} "
-                    f"+/- {std_concentration:.4f}"
+                    f"\nRetention: {retention} | "
+                    f"Strength: {strength}"
                 )
 
-    # Plot memory-guided spatial coverage
-    plt.figure(figsize=(9, 5))
+                all_results[(retention, strength)] = {}
 
-    means = [
-        all_results[s]["memory"][0]
-        for s in strength_values
-    ]
+                for strategy in strategies:
 
-    errors = [
-        all_results[s]["memory"][1]
-        for s in strength_values
-    ]
+                    coverage_values = []
+                    concentration_values = []
 
-    plt.errorbar(
-        strength_values,
-        means,
-        yerr=errors,
-        marker="o",
-        capsize=5
+                    for seed in range(num_runs):
+
+                        result = simulate(
+                            strategy,
+                            rate=rate,
+                            retention=retention,
+                            memory_strength=strength,
+                            seed=seed
+                        )
+
+                        coverage_values.append(
+                            result["coverage"]
+                        )
+
+                        concentration_values.append(
+                            result["average_concentration"]
+                        )
+
+                    mean_coverage = np.mean(coverage_values)
+                    std_coverage = np.std(
+                        coverage_values, ddof=1
+                    )
+
+                    mean_concentration = np.mean(
+                        concentration_values
+                    )
+
+                    std_concentration = np.std(
+                        concentration_values, ddof=1
+                    )
+
+                    all_results[(retention, strength)][strategy] = (
+                        mean_coverage,
+                        std_coverage,
+                        mean_concentration,
+                        std_concentration
+                    )
+
+                    writer.writerow([
+                        strength,
+                        retention,
+                        strategy,
+                        mean_coverage,
+                        std_coverage,
+                        mean_concentration,
+                        std_concentration
+                    ])
+
+                    print(
+                        f"{strategy}: "
+                        f"Coverage = {mean_coverage:.4f} "
+                        f"+/- {std_coverage:.4f} | "
+                        f"Concentration = "
+                        f"{mean_concentration:.4f} "
+                        f"+/- {std_concentration:.4f}"
+                    )
+
+    # Heatmap: spatial coverage
+    coverage_matrix = np.array([
+        [
+            all_results[(retention, strength)]["memory"][0]
+            for strength in strength_values
+        ]
+        for retention in retention_values
+    ])
+
+    plt.figure(figsize=(8, 6))
+
+    plt.imshow(
+        coverage_matrix,
+        origin="lower",
+        aspect="auto",
+        cmap="viridis"
+    )
+
+    plt.colorbar(label="Spatial Coverage")
+
+    plt.xticks(
+        range(len(strength_values)),
+        strength_values
+    )
+
+    plt.yticks(
+        range(len(retention_values)),
+        retention_values
     )
 
     plt.xlabel("Memory Strength")
-    plt.ylabel("Spatial Coverage")
-    plt.title("Effect of Memory Strength on Spatial Coverage")
+    plt.ylabel("Memory Retention")
+    plt.title("Spatial Coverage: Strength × Retention")
+
     plt.tight_layout()
 
     plt.savefig(
-        "results/figures/memory_strength_coverage.png",
+        "results/figures/memory_parameter_interaction.png",
         dpi=300
     )
 
     plt.show()
 
-    # Plot average chemical concentration
-    plt.figure(figsize=(9, 5))
+    # Heatmap: average chemical concentration
+    concentration_matrix = np.array([
+        [
+            all_results[(retention, strength)]["memory"][2]
+            for strength in strength_values
+        ]
+        for retention in retention_values
+    ])
 
-    means = [
-        all_results[s]["memory"][2]
-        for s in strength_values
-    ]
+    plt.figure(figsize=(8, 6))
 
-    errors = [
-        all_results[s]["memory"][3]
-        for s in strength_values
-    ]
+    plt.imshow(
+        concentration_matrix,
+        origin="lower",
+        aspect="auto",
+        cmap="plasma"
+    )
 
-    plt.errorbar(
-        strength_values,
-        means,
-        yerr=errors,
-        marker="o",
-        capsize=5
+    plt.colorbar(label="Average Chemical Concentration")
+
+    plt.xticks(
+        range(len(strength_values)),
+        strength_values
+    )
+
+    plt.yticks(
+        range(len(retention_values)),
+        retention_values
     )
 
     plt.xlabel("Memory Strength")
-    plt.ylabel("Average Chemical Concentration")
-    plt.title("Effect of Memory Strength on Chemical Exposure")
+    plt.ylabel("Memory Retention")
+    plt.title("Chemical Exposure: Strength × Retention")
+
     plt.tight_layout()
 
     plt.savefig(
-        "results/figures/memory_strength_concentration.png",
+        "results/figures/memory_parameter_concentration.png",
         dpi=300
     )
 
