@@ -26,7 +26,26 @@ class Environment:
         )
 
         self.concentration += contribution
+    def add_dynamic_source(
+        self,
+        x0,
+        y0,
+        strength_function,
+        spread,
+        time
+    ):
+        strength = strength_function(time)
 
+        distance_squared = (
+            (self.X - x0) ** 2 +
+            (self.Y - y0) ** 2
+        )
+
+        contribution = strength * np.exp(
+            -distance_squared / (2 * spread ** 2)
+        )
+
+        self.concentration += contribution
     def get_concentration(self, x, y):
         ix = np.clip(
             int(x / self.size * (self.resolution - 1)),
