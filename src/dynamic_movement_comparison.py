@@ -33,7 +33,14 @@ def update_environment(environment, time, rate):
     )
 
 
-def simulate(strategy, rate, retention=0.9, seed=0, num_steps=200):
+def simulate(
+    strategy,
+    rate,
+    retention=0.9,
+    memory_strength=0.5,
+    seed=0,
+    num_steps=200
+):
     np.random.seed(seed)
 
     environment = Environment()
@@ -57,7 +64,7 @@ def simulate(strategy, rate, retention=0.9, seed=0, num_steps=200):
             organism.memory_guided_move(
                 environment,
                 memory,
-                memory_strength=0.5
+                memory_strength=memory_strength
             )
 
         elif strategy == "random":
@@ -85,21 +92,23 @@ def simulate(strategy, rate, retention=0.9, seed=0, num_steps=200):
     }
 
 
+
 if __name__ == "__main__":
 
     strategies = ["candidate", "memory", "random"]
-    retention_values = [0.50, 0.75, 0.90, 0.99]
+    strength_values = [0.25, 0.50, 0.75, 1.00]
 
     rate = 10
+    retention = 0.90
     num_runs = 30
 
     all_results = {}
 
-    print("\nMEMORY RETENTION COMPARISON")
+    print("\nMEMORY STRENGTH COMPARISON")
     print("-" * 60)
 
     with open(
-        "results/memory_retention_comparison.csv",
+        "results/memory_strength_comparison.csv",
         "w",
         newline=""
     ) as file:
@@ -107,7 +116,7 @@ if __name__ == "__main__":
         writer = csv.writer(file)
 
         writer.writerow([
-            "retention",
+            "memory_strength",
             "strategy",
             "mean_coverage",
             "std_coverage",
@@ -115,11 +124,10 @@ if __name__ == "__main__":
             "std_concentration"
         ])
 
-        for retention in retention_values:
+        for strength in strength_values:
 
-            print(f"\nMemory retention: {retention}")
-
-            all_results[retention] = {}
+            print(f"\nMemory strength: {strength}")
+            all_results[strength] = {}
 
             for strategy in strategies:
 
@@ -132,6 +140,7 @@ if __name__ == "__main__":
                         strategy,
                         rate=rate,
                         retention=retention,
+                        memory_strength=strength,
                         seed=seed
                     )
 
@@ -148,12 +157,11 @@ if __name__ == "__main__":
                 mean_concentration = np.mean(
                     concentration_values
                 )
-
                 std_concentration = np.std(
                     concentration_values, ddof=1
                 )
 
-                all_results[retention][strategy] = (
+                all_results[strength][strategy] = (
                     mean_coverage,
                     std_coverage,
                     mean_concentration,
@@ -161,7 +169,7 @@ if __name__ == "__main__":
                 )
 
                 writer.writerow([
-                    retention,
+                    strength,
                     strategy,
                     mean_coverage,
                     std_coverage,
@@ -177,35 +185,34 @@ if __name__ == "__main__":
                     f"+/- {std_concentration:.4f}"
                 )
 
-    # Plot spatial coverage
+    # Plot memory-guided spatial coverage
     plt.figure(figsize=(9, 5))
 
     means = [
-        all_results[r]["memory"][0]
-        for r in retention_values
+        all_results[s]["memory"][0]
+        for s in strength_values
     ]
 
     errors = [
-        all_results[r]["memory"][1]
-        for r in retention_values
+        all_results[s]["memory"][1]
+        for s in strength_values
     ]
 
     plt.errorbar(
-        retention_values,
+        strength_values,
         means,
         yerr=errors,
         marker="o",
         capsize=5
     )
 
-    plt.xlabel("Memory Retention")
+    plt.xlabel("Memory Strength")
     plt.ylabel("Spatial Coverage")
-    plt.title("Effect of Memory Retention on Spatial Coverage")
-
+    plt.title("Effect of Memory Strength on Spatial Coverage")
     plt.tight_layout()
 
     plt.savefig(
-        "results/figures/memory_retention_comparison.png",
+        "results/figures/memory_strength_coverage.png",
         dpi=300
     )
 
@@ -215,31 +222,30 @@ if __name__ == "__main__":
     plt.figure(figsize=(9, 5))
 
     means = [
-        all_results[r]["memory"][2]
-        for r in retention_values
+        all_results[s]["memory"][2]
+        for s in strength_values
     ]
 
     errors = [
-        all_results[r]["memory"][3]
-        for r in retention_values
+        all_results[s]["memory"][3]
+        for s in strength_values
     ]
 
     plt.errorbar(
-        retention_values,
+        strength_values,
         means,
         yerr=errors,
         marker="o",
         capsize=5
     )
 
-    plt.xlabel("Memory Retention")
+    plt.xlabel("Memory Strength")
     plt.ylabel("Average Chemical Concentration")
-    plt.title("Effect of Memory Retention on Chemical Exposure")
-
+    plt.title("Effect of Memory Strength on Chemical Exposure")
     plt.tight_layout()
 
     plt.savefig(
-        "results/figures/memory_retention_concentration.png",
+        "results/figures/memory_strength_concentration.png",
         dpi=300
     )
 
