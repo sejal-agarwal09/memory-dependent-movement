@@ -44,7 +44,7 @@ def simulate(strategy, seed=0, num_steps=200):
     for time in range(num_steps):
         update_environment(environment, time)
 
-        if strategy == "gradient":
+        if strategy == "candidate":
             organism.candidate_guided_move(environment)
 
         elif strategy == "memory":
@@ -53,6 +53,9 @@ def simulate(strategy, seed=0, num_steps=200):
                 memory,
                 memory_strength=0.5
             )
+
+        elif strategy == "random":
+            organism.random_walk()
 
         concentrations.append(
             environment.get_concentration(
@@ -78,7 +81,7 @@ def simulate(strategy, seed=0, num_steps=200):
 
 if __name__ == "__main__":
 
-    strategies = ["gradient", "memory"]
+    strategies = ["candidate", "memory", "random"]
     num_runs = 30
 
     all_results = {}
@@ -148,3 +151,25 @@ if __name__ == "__main__":
 
         for strategy, values in all_results.items():
             writer.writerow([strategy] + values)
+    
+    # Plot spatial coverage comparison
+    strategies = list(all_results.keys())
+    mean_coverage = [all_results[s][0] for s in strategies]
+    std_coverage = [all_results[s][1] for s in strategies]
+
+    plt.figure(figsize=(8, 5))
+
+    plt.bar(
+        strategies,
+        mean_coverage,
+        yerr=std_coverage,
+        capsize=5
+    )
+
+    plt.xlabel("Movement Strategy")
+    plt.ylabel("Spatial Coverage")
+    plt.title("Movement Strategy Comparison in a Dynamic Environment")
+
+    plt.tight_layout()
+    plt.savefig("results/figures/dynamic_coverage_comparison.png", dpi=300)
+    plt.show()
