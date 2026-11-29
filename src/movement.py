@@ -1,9 +1,16 @@
 import numpy as np
 
 
+
 class MemoryField:
-    def __init__(self, environment, retention=0.95):
+    def __init__(
+        self,
+        environment,
+        retention=0.95,
+        spread=3.0
+    ):
         self.retention = retention
+        self.spread = spread
 
         self.memory = np.zeros_like(
             environment.concentration
@@ -24,11 +31,21 @@ class MemoryField:
         return iy, ix
 
     def update(self, x, y):
+        # Decay existing memory
         self.memory *= self.retention
 
-        iy, ix = self.get_index(x, y)
+        # Calculate Gaussian memory contribution
+        distance_squared = (
+            (self.environment.X - x) ** 2
+            + (self.environment.Y - y) ** 2
+        )
 
-        self.memory[iy, ix] = 1.0
+        memory_contribution = np.exp(
+            -distance_squared / (2 * self.spread ** 2)
+        )
+
+        # Allow memory to accumulate without clipping
+        self.memory += memory_contribution
 
     def get_memory(self, x, y):
         iy, ix = self.get_index(x, y)
@@ -102,6 +119,34 @@ class Organism:
 
      
         return self.x, self.y
+    def candidate_guided_move(self, environment):
+        angles = np.linspace(0, 2 * np.pi, 16, endpoint=False)
+
+        candidates = []
+
+        for angle in angles:
+            x = np.clip(
+                self.x + self.step_size * np.cos(angle), 0, 100
+            )
+            y = np.clip(
+                self.y + self.step_size * np.sin(angle), 0, 100
+            )
+
+            concentration = environment.get_concentration(x, y)
+            normalized_concentration = (
+                concentration / np.max(environment.concentration)
+            )
+
+            score = normalized_concentration + np.random.normal(0, 0.005)
+
+            candidates.append((score, x, y))
+
+        _, self.x, self.y = max(candidates, key=lambda item: item[0])
+
+        self.position_history.append((self.x, self.y))
+        return self.x, self.y
+        
+        
     
     
     def memory_guided_move(
@@ -150,10 +195,13 @@ class Organism:
                 new_x, new_y
             )
 
+            # Normalize accumulated memory to a value between 0 and 1
+            normalized_memory = memory_value / (1 + memory_value)
+
             # Calculate movement utility
             score = (
                 normalized_concentration
-                - memory_strength * memory_value
+                - memory_strength * normalized_memory
             )
 
             # Small random component to break ties
