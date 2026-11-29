@@ -1,6 +1,7 @@
 
 import numpy as np
 import matplotlib.pyplot as plt
+import csv
 
 from environment import Environment
 from movement import Organism, MemoryField
@@ -32,7 +33,7 @@ def update_environment(environment, time, rate):
     )
 
 
-def simulate(strategy, rate, seed=0, num_steps=200):
+def simulate(strategy, rate, retention=0.9, seed=0, num_steps=200):
     np.random.seed(seed)
 
     environment = Environment()
@@ -40,7 +41,7 @@ def simulate(strategy, rate, seed=0, num_steps=200):
 
     memory = MemoryField(
         environment,
-        retention=0.9,
+        retention=retention,
         spread=3.0
     )
 
@@ -71,6 +72,7 @@ def simulate(strategy, rate, seed=0, num_steps=200):
     positions = np.array(organism.position_history)
 
     visited = set()
+
     for x, y in positions:
         ix = min(int(x / 100 * 20), 19)
         iy = min(int(y / 100 * 20), 19)
@@ -83,22 +85,21 @@ def simulate(strategy, rate, seed=0, num_steps=200):
     }
 
 
-
 if __name__ == "__main__":
 
     strategies = ["candidate", "memory", "random"]
-    rates = [5, 10, 20, 40]
+    retention_values = [0.50, 0.75, 0.90, 0.99]
+
+    rate = 10
     num_runs = 30
 
     all_results = {}
 
-    print("\nENVIRONMENT FLUCTUATION RATE COMPARISON")
+    print("\nMEMORY RETENTION COMPARISON")
     print("-" * 60)
 
-    import csv
-
     with open(
-        "results/fluctuation_rate_comparison.csv",
+        "results/memory_retention_comparison.csv",
         "w",
         newline=""
     ) as file:
@@ -106,7 +107,7 @@ if __name__ == "__main__":
         writer = csv.writer(file)
 
         writer.writerow([
-            "rate",
+            "retention",
             "strategy",
             "mean_coverage",
             "std_coverage",
@@ -114,10 +115,11 @@ if __name__ == "__main__":
             "std_concentration"
         ])
 
-        for rate in rates:
+        for retention in retention_values:
 
-            print(f"\nFluctuation rate: {rate}")
-            all_results[rate] = {}
+            print(f"\nMemory retention: {retention}")
+
+            all_results[retention] = {}
 
             for strategy in strategies:
 
@@ -129,6 +131,7 @@ if __name__ == "__main__":
                     result = simulate(
                         strategy,
                         rate=rate,
+                        retention=retention,
                         seed=seed
                     )
 
@@ -145,11 +148,12 @@ if __name__ == "__main__":
                 mean_concentration = np.mean(
                     concentration_values
                 )
+
                 std_concentration = np.std(
                     concentration_values, ddof=1
                 )
 
-                all_results[rate][strategy] = (
+                all_results[retention][strategy] = (
                     mean_coverage,
                     std_coverage,
                     mean_concentration,
@@ -157,7 +161,7 @@ if __name__ == "__main__":
                 )
 
                 writer.writerow([
-                    rate,
+                    retention,
                     strategy,
                     mean_coverage,
                     std_coverage,
@@ -173,38 +177,69 @@ if __name__ == "__main__":
                     f"+/- {std_concentration:.4f}"
                 )
 
-    # Plot coverage across fluctuation rates
+    # Plot spatial coverage
     plt.figure(figsize=(9, 5))
 
-    for strategy in strategies:
+    means = [
+        all_results[r]["memory"][0]
+        for r in retention_values
+    ]
 
-        means = [
-            all_results[rate][strategy][0]
-            for rate in rates
-        ]
+    errors = [
+        all_results[r]["memory"][1]
+        for r in retention_values
+    ]
 
-        errors = [
-            all_results[rate][strategy][1]
-            for rate in rates
-        ]
+    plt.errorbar(
+        retention_values,
+        means,
+        yerr=errors,
+        marker="o",
+        capsize=5
+    )
 
-        plt.errorbar(
-            rates,
-            means,
-            yerr=errors,
-            marker="o",
-            capsize=4,
-            label=strategy
-        )
-
-    plt.xlabel("Environmental Fluctuation Rate")
+    plt.xlabel("Memory Retention")
     plt.ylabel("Spatial Coverage")
-    plt.title("Effect of Environmental Fluctuation on Movement")
-    plt.legend()
+    plt.title("Effect of Memory Retention on Spatial Coverage")
+
     plt.tight_layout()
 
     plt.savefig(
-        "results/figures/fluctuation_rate_comparison.png",
+        "results/figures/memory_retention_comparison.png",
+        dpi=300
+    )
+
+    plt.show()
+
+    # Plot average chemical concentration
+    plt.figure(figsize=(9, 5))
+
+    means = [
+        all_results[r]["memory"][2]
+        for r in retention_values
+    ]
+
+    errors = [
+        all_results[r]["memory"][3]
+        for r in retention_values
+    ]
+
+    plt.errorbar(
+        retention_values,
+        means,
+        yerr=errors,
+        marker="o",
+        capsize=5
+    )
+
+    plt.xlabel("Memory Retention")
+    plt.ylabel("Average Chemical Concentration")
+    plt.title("Effect of Memory Retention on Chemical Exposure")
+
+    plt.tight_layout()
+
+    plt.savefig(
+        "results/figures/memory_retention_concentration.png",
         dpi=300
     )
 
